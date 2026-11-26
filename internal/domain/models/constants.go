@@ -25,7 +25,7 @@ const (
 )
 
 const (
-	MAX_COINS              = 5
+	MAX_COINS              = 721831
 	INITIAL_COINS          = MAX_COINS
 	TIME_TO_A_COIN_IN_SECS = 10 * 60
 )
