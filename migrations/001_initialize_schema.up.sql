@@ -40,7 +40,7 @@ CREATE TABLE signaling (
     game_id BIGINT NOT NULL,
     player_id BIGINT NOT NULL,
     data VARCHAR(8196),
-    created_at TIMESTAMP,
+    created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
 
     PRIMARY KEY (id),
     FOREIGN KEY (game_id) REFERENCES game(id)
