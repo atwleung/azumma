@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"time"
 
 	"github.com/oraksil/azumma/internal/domain/models"
@@ -96,12 +97,22 @@ func (uc *GameCtrlUseCase) provisionOrakki(info *models.ProvisionInfo) (*models.
 }
 
 func (uc *GameCtrlUseCase) postProvisionHandler(game *models.Game) {
+	if err := validateGameOwnership(uc.ServiceConfig, uc.OrakkiDriver, game); err != nil {
+		log.Printf("emulator preparation denied: %v", err)
+		return
+	}
+
 	newOrakki := game.Orakki
 
 	maxWaitTime := uc.ServiceConfig.ProvisionMaxWait * time.Second
 	startTime := time.Now()
 
 	for {
+		if err := validateGameOwnership(uc.ServiceConfig, uc.OrakkiDriver, game); err != nil {
+			log.Printf("emulator preparation denied: %v", err)
+			return
+		}
+
 		resp, _ := uc.MessageService.Request(
 			newOrakki.Id,
 			models.MsgPrepareOrakki,
@@ -137,6 +148,11 @@ func (uc *GameCtrlUseCase) postProvisionHandler(game *models.Game) {
 	}
 
 	if game.Orakki.State == models.OrakkiStateReady {
+		if err := validateGameOwnership(uc.ServiceConfig, uc.OrakkiDriver, game); err != nil {
+			log.Printf("emulator start denied: %v", err)
+			return
+		}
+
 		uc.MessageService.Send(
 			newOrakki.Id,
 			models.MsgStartGame,
@@ -149,6 +165,10 @@ func (uc *GameCtrlUseCase) CanJoinGame(gameId int64, sessionCtx services.Session
 	game, err := uc.GameRepo.GetById(gameId)
 	if err != nil {
 		return "", errors.New("game not found")
+	}
+
+	if err := validateGameOwnership(uc.ServiceConfig, uc.OrakkiDriver, game); err != nil {
+		return "", err
 	}
 
 	session, err := sessionCtx.GetSession()
@@ -168,6 +188,10 @@ func (uc *GameCtrlUseCase) CanJoinGame(gameId int64, sessionCtx services.Session
 func (uc *GameCtrlUseCase) JoinGame(gameId int64, playerId int64) (*models.Game, error) {
 	game, err := uc.GameRepo.GetById(gameId)
 	if err != nil {
+		return nil, err
+	}
+
+	if err := validateGameOwnership(uc.ServiceConfig, uc.OrakkiDriver, game); err != nil {
 		return nil, err
 	}
 

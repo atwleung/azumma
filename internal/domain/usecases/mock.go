@@ -37,7 +37,9 @@ func (r *MockGameRepository) GetById(id int64) (*models.Game, error) {
 
 func (r *MockGameRepository) Save(game *models.Game) (*models.Game, error) {
 	args := r.Called(game)
-	game.Id = 1
+	if game.Id == 0 && args.Error(1) == nil {
+		game.Id = 1
+	}
 	return game, args.Error(1)
 }
 
