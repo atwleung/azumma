@@ -216,12 +216,14 @@ func newSignalingUseCases(
 	serviceConf *services.ServiceConfig,
 	msgService services.MessageService,
 	gameRepo models.GameRepository,
-	signalingRepo models.SignalingRepository) *usecases.SignalingUseCase {
+	signalingRepo models.SignalingRepository,
+	orakkiDrv services.OrakkiDriver) *usecases.SignalingUseCase {
 	return &usecases.SignalingUseCase{
 		ServiceConfig:  serviceConf,
 		MessageService: msgService,
 		GameRepo:       gameRepo,
 		SignalingRepo:  signalingRepo,
+		OrakkiDriver:   orakkiDrv,
 	}
 }
 

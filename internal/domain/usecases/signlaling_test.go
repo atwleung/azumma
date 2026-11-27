@@ -2,13 +2,14 @@ package usecases
 
 import (
 	"encoding/base64"
-	"fmt"
+	"encoding/json"
 	"testing"
 
 	"github.com/oraksil/azumma/internal/domain/models"
+	"github.com/oraksil/azumma/internal/domain/services"
 
-	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 )
 
 func TestSignalingUseCaseNewOffer(t *testing.T) {
@@ -40,11 +41,17 @@ func TestSignalingUseCaseNewOffer(t *testing.T) {
 
 	mockGameRepo.On("GetById", mock.Anything).Return(&mockGame, nil)
 	mockSignalRepo.On("Save", mock.Anything).Return(mock.Anything, nil)
-	mockMsgSvc.On("Request", mock.Anything, models.MsgSetupWithNewOffer, mock.Anything, mock.Anything).Return(&mockSdpInfo, nil)
+	response, err := json.Marshal(mockSdpInfo)
+	require.NoError(t, err)
+
+	mockMsgSvc.On("Request", mock.Anything, models.MsgSetupWithNewOffer, mock.Anything, mock.Anything).Return(response, nil).Once()
 	mockSessionCtx.On("GetSession").Return(&mockSession, nil)
 
 	// when
 	useCase := SignalingUseCase{
+		ServiceConfig: &services.ServiceConfig{
+			StaticOrakkiId: "orakki1",
+		},
 		GameRepo:       mockGameRepo,
 		SignalingRepo:  mockSignalRepo,
 		MessageService: mockMsgSvc,
@@ -60,7 +67,8 @@ func TestSignalingUseCaseNewOffer(t *testing.T) {
 	connectionInfo, err := useCase.NewOffer(mockGame.Id, "abcd", b64Encoded, mockSessionCtx)
 
 	// then
-	fmt.Print(err)
-	assert.NotNil(t, connectionInfo)
-	assert.Nil(t, err)
+	require.NoError(t, err)
+	require.NotNil(t, connectionInfo)
+	require.Equal(t, mockSdpInfo, *connectionInfo)
+	mockMsgSvc.AssertExpectations(t)
 }
