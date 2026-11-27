@@ -24,3 +24,7 @@ type OrakkiDriver interface {
 	RunInstance(id string, romName string) (string, error)
 	DeleteInstance(id string) error
 }
+
+type OrakkiOwnershipValidator interface {
+	ValidateOwnership(instanceID, ownerID string) error
+}
