@@ -122,10 +122,22 @@ func (uc *SignalingUseCase) GetOrakkiIceCandidates(
 	return iceCandidates, nil
 }
 
-func (uc *SignalingUseCase) OnOrakkiIceCandidate(iceCandidate models.IceCandidate) error {
-	game, err := uc.GameRepo.GetById(iceCandidate.Peer.GameId)
-	if game == nil {
-		return errors.New("no game matched to given gameId")
+func (uc *SignalingUseCase) OnOrakkiIceCandidate(
+	iceCandidate models.IceCandidate,
+) error {
+	if iceCandidate.Peer.Token == "" {
+		return errors.New("missing signaling token")
+	}
+
+	if iceCandidate.Peer.PlayerId <= 0 {
+		return errors.New("invalid signaling player")
+	}
+
+	game, err := uc.getAuthorizedSignalingGame(
+		iceCandidate.Peer.GameId,
+	)
+	if err != nil {
+		return err
 	}
 
 	signaling := models.Signaling{
@@ -136,23 +148,29 @@ func (uc *SignalingUseCase) OnOrakkiIceCandidate(iceCandidate models.IceCandidat
 	}
 
 	_, err = uc.SignalingRepo.Save(&signaling)
+	return err
+}
+
+func (uc *SignalingUseCase) OnPlayerIceCandidate(
+	gameId int64,
+	token, b64EncodedIceCandidate string,
+	sessionCtx services.SessionContext,
+) error {
+	if token == "" {
+		return errors.New("missing signaling token")
+	}
+
+	session, err := getSignalingSession(sessionCtx)
 	if err != nil {
 		return err
 	}
 
-	return nil
-}
-
-func (uc *SignalingUseCase) OnPlayerIceCandidate(
-	gameId int64, token, b64EncodedIceCandidate string, sessionCtx services.SessionContext) error {
-
-	game, _ := uc.GameRepo.GetById(gameId)
-	if game == nil {
-		return errors.New("no game exists with given gameId")
+	game, err := uc.getAuthorizedSignalingGame(gameId)
+	if err != nil {
+		return err
 	}
 
-	session, _ := sessionCtx.GetSession()
-	_, err := uc.MessageService.Request(
+	_, err = uc.MessageService.Request(
 		game.Orakki.Id,
 		models.MsgRemoteIceCandidate,
 		models.IceCandidate{
@@ -166,11 +184,7 @@ func (uc *SignalingUseCase) OnPlayerIceCandidate(
 		5*time.Second,
 	)
 
-	if err != nil {
-		return err
-	}
-
-	return nil
+	return err
 }
 
 func (uc *SignalingUseCase) CreateUserAuth(userId string) (*models.TurnAuth, error) {

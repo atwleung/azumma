@@ -187,12 +187,15 @@ func TestSignalingOwnershipRejectMalformedOffer(t *testing.T) {
 			[]byte(raw),
 		)
 
+		ctx := new(MockSessionContext)
+
 		answer, err := uc.NewOffer(
-			65, "AAA", offer, nil,
+			65, "AAA", offer, ctx,
 		)
 
 		require.Error(t, err)
 		require.Nil(t, answer)
+		ctx.AssertNumberOfCalls(t, "GetSession", 0)
 	}
 
 	require.Zero(t, driver.calls)
@@ -206,8 +209,10 @@ func TestSignalingOwnershipRejectInvalidResponse(t *testing.T) {
 	}
 
 	validAnswer := models.SdpInfo{
-		Peer:             peer,
-		SdpBase64Encoded: "test-answer",
+		Peer: peer,
+		SdpBase64Encoded: base64.StdEncoding.EncodeToString(
+			[]byte(`{"type":"answer","sdp":"test-answer"}`),
+		),
 	}
 
 	wrongPlayer := validAnswer
