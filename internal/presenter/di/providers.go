@@ -1,6 +1,7 @@
 package di
 
 import (
+	"errors"
 	"os"
 	"time"
 
@@ -30,6 +31,7 @@ func newServiceConfig() *services.ServiceConfig {
 		MqRpcIdentifier: utils.GetStrEnv("MQRPC_IDENTIFIER", hostname),
 
 		StaticOrakkiId:   utils.GetStrEnv("STATIC_ORAKKI_ID", ""),
+		StaticOrakkiPool: utils.GetStrEnv("ORAKKI_STATIC_POOL", ""),
 		ProvisionMaxWait: time.Duration(utils.GetIntEnv("PROVISION_MAX_WAIT", 30)),
 
 		// For Orakki
@@ -59,8 +61,48 @@ func newServiceConfig() *services.ServiceConfig {
 	}
 }
 
-func newOrakkiDriver(serviceConf *services.ServiceConfig) services.OrakkiDriver {
-	drv, _ := drivers.NewK8SOrakkiDriver(
+func newOrakkiDriver(
+	serviceConf *services.ServiceConfig,
+	db *sqlx.DB,
+) services.OrakkiDriver {
+	drv, err := selectOrakkiDriver(serviceConf, db)
+	if err != nil {
+		panic(err)
+	}
+	return drv
+}
+
+func selectOrakkiDriver(
+	serviceConf *services.ServiceConfig,
+	db *sqlx.DB,
+) (services.OrakkiDriver, error) {
+	if serviceConf.StaticOrakkiId != "" &&
+		serviceConf.StaticOrakkiPool != "" {
+		return nil, errors.New(
+			"STATIC_ORAKKI_ID and ORAKKI_STATIC_POOL are mutually exclusive",
+		)
+	}
+
+	if serviceConf.StaticOrakkiPool != "" {
+		if db == nil {
+			return nil, errors.New(
+				"MySQL database is required for static pool mode",
+			)
+		}
+
+		return drivers.NewStaticPoolOrakkiDriver(
+			serviceConf.StaticOrakkiPool,
+			drivers.NewMySQLReservationStore(db),
+		)
+	}
+
+	if serviceConf.StaticOrakkiId != "" {
+		return drivers.NewLegacyStaticOrakkiDriver(
+			serviceConf.StaticOrakkiId,
+		), nil
+	}
+
+	drv, err := drivers.NewK8SOrakkiDriver(
 		serviceConf.OrakkiDriverK8SConfigPath,
 		serviceConf.OrakkiDriverK8SNamespace,
 		serviceConf.OrakkiDriverK8SNodeSelectorKey,
@@ -80,7 +122,10 @@ func newOrakkiDriver(serviceConf *services.ServiceConfig) services.OrakkiDriver 
 		serviceConf.GipanFps,
 		serviceConf.GipanKeyframeInterval,
 	)
-	return drv
+	if err != nil {
+		return nil, err
+	}
+	return drv, nil
 }
 
 func newWebService() *web.WebService {

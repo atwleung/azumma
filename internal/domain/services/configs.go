@@ -11,6 +11,7 @@ type ServiceConfig struct {
 	MqRpcIdentifier string
 
 	StaticOrakkiId   string
+	StaticOrakkiPool string
 	ProvisionMaxWait time.Duration
 
 	// for orakki

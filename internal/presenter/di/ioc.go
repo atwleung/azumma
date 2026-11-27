@@ -6,11 +6,11 @@ import (
 
 func InitContainer() {
 	container.Singleton(newServiceConfig)
+	container.Singleton(newMySqlDb)
 	container.Singleton(newOrakkiDriver)
 	container.Singleton(newWebService)
 	container.Singleton(newMqService)
 	container.Singleton(newMessageService)
-	container.Singleton(newMySqlDb)
 	container.Singleton(newPlayerRepository)
 	container.Singleton(newPackRepository)
 	container.Singleton(newGameRepository)
