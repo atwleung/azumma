@@ -1,17 +1,45 @@
 package drivers
 
 import (
+	"io/ioutil"
+	"os"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestOrakkiPodObject(t *testing.T) {
+	config := []byte(`apiVersion: v1
+kind: Config
+clusters:
+- name: test
+  cluster:
+    server: https://127.0.0.1:65535
+contexts:
+- name: test
+  context:
+    cluster: test
+    user: test
+current-context: test
+users:
+- name: test
+  user: {}
+`)
+
+	f, err := ioutil.TempFile("", "orakki-kubeconfig-*")
+	require.NoError(t, err)
+	defer os.Remove(f.Name())
+
+	_, err = f.Write(config)
+	require.NoError(t, err)
+	require.NoError(t, f.Close())
+
 	orakkiImage := "registry.gitlab.com/oraksil/orakki:latest"
 	gipanImage := "registry.gitlab.com/oraksil/gipan:latest"
 	drv, err := NewK8SOrakkiDriver(
-		"../../configs/kube/config.local",
+		f.Name(),
 		"",
 		"",
 		"",
@@ -30,8 +58,8 @@ func TestOrakkiPodObject(t *testing.T) {
 		"",
 		"",
 	)
-	assert.Nil(t, err)
-	assert.NotNil(t, drv)
+	require.NoError(t, err)
+	require.NotNil(t, drv)
 	assert.Equal(t, "orakki", drv.baseAppName)
 
 	po := drv.createOrakkiPod(drv.baseAppName, "dino")

@@ -1,6 +1,7 @@
 package usecases
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -42,7 +43,6 @@ func TestGameFetchUseCaseFindAvailablePacks(t *testing.T) {
 }
 
 func TestGameCtrlUseCaseCreateNewGame(t *testing.T) {
-	// given
 	mockPackRepo := new(MockPackRepository)
 	mockGameRepo := new(MockGameRepository)
 	mockDriver := new(MockK8SOrakkiDriver)
@@ -51,29 +51,63 @@ func TestGameCtrlUseCaseCreateNewGame(t *testing.T) {
 	serviceConf := newServiceConfig()
 
 	mockPlayer := models.Player{
-		Id:                  1,
-		Name:                "player0123",
-		CoinsUsedInCharging: 0,
+		Id:   1,
+		Name: "player0123",
 	}
 
 	mockPack := models.Pack{
-		Id:          1,
-		Title:       "Bubl Boble",
-		Maker:       "TAITO",
-		Description: "",
-		MaxPlayers:  2,
+		Id:         1,
+		Title:      "Bubble Bobble",
+		Maker:      "TAITO",
+		RomName:    "bublbobl",
+		MaxPlayers: 2,
 	}
 
 	mockSession := models.Session{
 		Player: &mockPlayer,
 	}
 
-	mockPackRepo.On("GetById", 1).Return(&mockPack, nil)
-	mockGameRepo.On("Save", mock.Anything).Return(mock.Anything, nil)
-	mockDriver.On("RunInstance", "orakki-1").Return(serviceConf.StaticOrakkiId, nil)
-	mockSessionCtx.On("GetSession").Return(&mockSession, nil)
+	instanceID := "orakki-1"
 
-	// when
+	readyResponse, err := json.Marshal(models.Orakki{
+		Id:    instanceID,
+		State: models.OrakkiStateReady,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	done := make(chan struct{})
+
+	mockPackRepo.On("GetById", 1).
+		Return(&mockPack, nil).Once()
+
+	mockGameRepo.On("Save", mock.Anything).
+		Return(mock.Anything, nil).Times(3)
+
+	mockDriver.On("RunInstance", "orakki-1").
+		Return(instanceID, nil).Once()
+
+	mockSessionCtx.On("GetSession").
+		Return(&mockSession, nil).Once()
+
+	mockMsgSvc.On(
+		"Request",
+		instanceID,
+		models.MsgPrepareOrakki,
+		&models.PrepareOrakki{GameId: 1},
+		5*time.Second,
+	).Return(readyResponse, nil).Once()
+
+	mockMsgSvc.On(
+		"Send",
+		instanceID,
+		models.MsgStartGame,
+		&models.GameInfo{GameId: 1, MaxPlayers: 2},
+	).Run(func(args mock.Arguments) {
+		close(done)
+	}).Return(nil).Once()
+
 	useCase := GameCtrlUseCase{
 		PackRepo:       mockPackRepo,
 		GameRepo:       mockGameRepo,
@@ -81,37 +115,31 @@ func TestGameCtrlUseCaseCreateNewGame(t *testing.T) {
 		MessageService: mockMsgSvc,
 		ServiceConfig:  serviceConf,
 	}
-	game, err := useCase.CreateNewGame(1, mockSessionCtx)
 
-	// then
-	assert.NotNil(t, game)
-	assert.Nil(t, err)
-	assert.Equal(t, serviceConf.StaticOrakkiId, game.Orakki.Id)
-	assert.Equal(t, models.OrakkiStateInit, game.Orakki.State)
+	game, err := useCase.CreateNewGame(1, mockSessionCtx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if game == nil {
+		t.Fatal("expected a game")
+	}
+
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("timed out waiting for game provisioning")
+	}
+
+	assert.Equal(t, instanceID, game.Orakki.Id)
+	assert.Equal(t, models.OrakkiStateReady, game.Orakki.State)
 	assert.Equal(t, 1, len(game.Players))
 	assert.Equal(t, &mockPlayer, game.Players[0])
 
+	mockPackRepo.AssertExpectations(t)
 	mockGameRepo.AssertExpectations(t)
 	mockDriver.AssertExpectations(t)
-
-	// given
-	mockOrakki := models.Orakki{
-		Id:    game.Orakki.Id,
-		State: models.OrakkiStateReady,
-	}
-	mockMsgSvc.
-		On("Request", mock.Anything, mock.Anything, mock.Anything, mock.Anything).
-		Return(mockOrakki, nil)
-
-	mockMsgSvc.
-		On("Send", mock.Anything, mock.Anything, mock.Anything).
-		Return(nil)
-
-	// when
-	useCase.postProvisionHandler(game)
-
-	// then
-	assert.Equal(t, models.OrakkiStateReady, game.Orakki.State)
+	mockSessionCtx.AssertExpectations(t)
+	mockMsgSvc.AssertExpectations(t)
 }
 
 func newServiceConfig() *services.ServiceConfig {
