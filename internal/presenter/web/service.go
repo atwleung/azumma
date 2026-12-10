@@ -2,6 +2,7 @@ package web
 
 import (
 	"fmt"
+	"net/http"
 	"os"
 	"strings"
 
@@ -26,7 +27,7 @@ func getAllowOrigins() []string {
 	return []string{origin}
 }
 
-func NewWebService() *WebService {
+func NewWebService(config *SessionConfig) *WebService {
 	routes := gin.Default()
 
 	corsConfig := cors.DefaultConfig()
@@ -35,7 +36,31 @@ func NewWebService() *WebService {
 	routes.Use(cors.New(corsConfig))
 
 	// cookie-based session
-	store := cookie.NewStore([]byte("423F4528482B4D62"))
+	store := cookie.NewStore(
+		config.AuthKey,
+		config.EncryptionKey,
+	)
+
+	store.Options(sessions.Options{
+		Path:     "/",
+		MaxAge:   config.MaxAge,
+		Secure:   config.Secure,
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+	})
+
+	// Apply the same lifetime to the cryptographic codec.
+	// Gin's Options method only updates HTTP cookie options.
+	lifetimeStore, ok := store.(interface {
+		MaxAge(int)
+	})
+
+	if !ok {
+		panic("session store cannot enforce codec expiration")
+	}
+
+	lifetimeStore.MaxAge(config.MaxAge)
+
 	routes.Use(sessions.Sessions("session", store))
 
 	// static files

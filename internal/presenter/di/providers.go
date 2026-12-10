@@ -128,8 +128,10 @@ func selectOrakkiDriver(
 	return drv, nil
 }
 
-func newWebService() *web.WebService {
-	return web.NewWebService()
+func newWebService(
+	config *web.SessionConfig,
+) *web.WebService {
+	return web.NewWebService(config)
 }
 
 func newMqService(serviceConf *services.ServiceConfig) *mqrpc.MqService {

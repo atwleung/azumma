@@ -2,9 +2,14 @@ package di
 
 import (
 	"github.com/golobby/container"
+	"github.com/oraksil/azumma/internal/presenter/web"
 )
 
-func InitContainer() {
+func InitContainer(sessionConfig *web.SessionConfig) {
+	container.Singleton(func() *web.SessionConfig {
+		return sessionConfig
+	})
+
 	container.Singleton(newServiceConfig)
 	container.Singleton(newMySqlDb)
 	container.Singleton(newOrakkiDriver)

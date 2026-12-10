@@ -1,6 +1,7 @@
 package data
 
 import (
+	"errors"
 	"time"
 
 	"github.com/jmoiron/sqlx"
@@ -49,7 +50,18 @@ func (r *PlayerRepositoryMySqlImpl) Save(player *models.Player) (*models.Player,
 			return nil, err
 		}
 
-		lastInsertId, _ := result.LastInsertId()
+		lastInsertId, err := result.LastInsertId()
+
+		if err != nil {
+			return nil, err
+		}
+
+		if lastInsertId <= 0 {
+			return nil, errors.New(
+				"invalid generated player ID",
+			)
+		}
+
 		player.Id = lastInsertId
 	}
 

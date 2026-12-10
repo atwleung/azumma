@@ -1,6 +1,8 @@
 package main
 
 import (
+	"log"
+
 	"github.com/joho/godotenv"
 	"github.com/oraksil/azumma/internal/domain/services"
 	"github.com/oraksil/azumma/internal/presenter/di"
@@ -19,7 +21,12 @@ func setupRoutes(mqSvc *mqrpc.MqService, routes []handlers.Route) {
 func main() {
 	godotenv.Load(".env")
 
-	di.InitContainer()
+	sessionConfig, err := web.LoadSessionConfig()
+	if err != nil {
+		log.Fatalf("session configuration invalid: %v", err)
+	}
+
+	di.InitContainer(sessionConfig)
 
 	di.Resolve(func(
 		mqSvc *mqrpc.MqService,

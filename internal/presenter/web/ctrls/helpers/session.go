@@ -13,21 +13,47 @@ type GinSessionContext struct {
 	ginContext *gin.Context
 }
 
-func extractPlayer(sessionStore sessions.Session) (*models.Player, error) {
+func extractPlayer(
+	sessionStore sessions.Session,
+) (*models.Player, error) {
 	playerId := sessionStore.Get("player_id")
 	playerName := sessionStore.Get("player_name")
 
 	if playerId == nil || playerName == nil {
-		return nil, errors.New("no player info found in session")
+		return nil, errors.New(
+			"no player info found in session",
+		)
+	}
+
+	id, ok := playerId.(int64)
+	if !ok || id <= 0 {
+		return nil, errors.New(
+			"invalid player ID in session",
+		)
+	}
+
+	name, ok := playerName.(string)
+	if !ok {
+		return nil, errors.New(
+			"invalid player name in session",
+		)
 	}
 
 	return &models.Player{
-		Id:   playerId.(int64),
-		Name: playerName.(string),
+		Id:   id,
+		Name: name,
 	}, nil
 }
 
 func storePlayer(sessionStore sessions.Session, player *models.Player) error {
+	if player == nil {
+		return errors.New("missing player")
+	}
+
+	if player.Id <= 0 {
+		return errors.New("invalid player ID")
+	}
+
 	sessionStore.Set("player_id", player.Id)
 	sessionStore.Set("player_name", player.Name)
 
@@ -46,6 +72,10 @@ func (c *GinSessionContext) GetSession() (*models.Session, error) {
 }
 
 func (c *GinSessionContext) SetSession(session *models.Session) error {
+	if session == nil {
+		return errors.New("missing session")
+	}
+
 	sessionStore := sessions.Default(c.ginContext)
 
 	return storePlayer(sessionStore, session.Player)

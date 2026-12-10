@@ -30,9 +30,19 @@ func (uc *PlayerUseCase) CreateNewPlayer(
 		return nil, err
 	}
 
-	// new session
+	// A session must represent a persisted player.
+	if newPlayer == nil || newPlayer.Id <= 0 {
+		return nil, errors.New(
+			"invalid persisted player identity",
+		)
+	}
+
+	// Establish the session before reporting success.
 	session = &models.Session{Player: newPlayer}
-	sessionCtx.SetSession(session)
+
+	if err := sessionCtx.SetSession(session); err != nil {
+		return nil, err
+	}
 
 	return newPlayer, nil
 }
