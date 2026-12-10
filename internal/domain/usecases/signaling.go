@@ -94,29 +94,68 @@ func (uc *SignalingUseCase) NewOffer(
 }
 
 func (uc *SignalingUseCase) GetOrakkiIceCandidates(
-	token string, lastSeq int64, sessionCtx services.SessionContext) ([]*models.IceCandidate, error) {
+	gameId int64,
+	token string,
+	lastSeq int64,
+	sessionCtx services.SessionContext,
+) ([]*models.IceCandidate, error) {
 
-	session, _ := sessionCtx.GetSession()
+	if token == "" {
+		return nil, errors.New("missing signaling token")
+	}
 
-	signalings, err := uc.SignalingRepo.FindByToken(token, lastSeq)
+	if lastSeq < 0 {
+		return nil, errors.New("invalid signaling sequence")
+	}
+
+	session, err := getSignalingSession(sessionCtx)
 	if err != nil {
 		return nil, err
 	}
 
-	iceCandidates := make([]*models.IceCandidate, 0, 0)
+	game, err := uc.getAuthorizedSignalingGame(gameId)
+	if err != nil {
+		return nil, err
+	}
+
+	playerId := session.Player.Id
+
+	signalings, err := uc.SignalingRepo.FindByPeer(
+		game.Id, playerId, token, lastSeq,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	iceCandidates := make(
+		[]*models.IceCandidate, 0, len(signalings),
+	)
+
+	previousSeq := lastSeq
 
 	for _, s := range signalings {
-		ice := &models.IceCandidate{
+		if s == nil ||
+			s.GameId != game.Id ||
+			s.PlayerId != playerId ||
+			s.Token != token {
+			return nil, errors.New("ICE candidate peer mismatch")
+		}
+
+		if s.Id <= previousSeq {
+			return nil, errors.New("invalid ICE candidate sequence")
+		}
+
+		iceCandidates = append(iceCandidates, &models.IceCandidate{
 			Peer: models.PeerInfo{
 				Token:    s.Token,
 				GameId:   s.GameId,
-				PlayerId: session.Player.Id,
+				PlayerId: s.PlayerId,
 			},
 			IceBase64Encoded: s.Data,
 			Seq:              s.Id,
-		}
+		})
 
-		iceCandidates = append(iceCandidates, ice)
+		previousSeq = s.Id
 	}
 
 	return iceCandidates, nil

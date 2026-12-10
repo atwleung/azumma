@@ -47,8 +47,8 @@ type MockSignalingRepository struct {
 	mock.Mock
 }
 
-func (m *MockSignalingRepository) FindByToken(token string, sinceId int64) ([]*models.Signaling, error) {
-	args := m.Called(token, sinceId)
+func (m *MockSignalingRepository) FindByPeer(gameId int64, playerId int64, token string, sinceId int64) ([]*models.Signaling, error) {
+	args := m.Called(gameId, playerId, token, sinceId)
 	return args.Get(0).([]*models.Signaling), args.Error(1)
 }
 

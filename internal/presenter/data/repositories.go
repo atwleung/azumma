@@ -213,17 +213,42 @@ type SignalingRepositoryMySqlImpl struct {
 	DB *sqlx.DB
 }
 
-func (r *SignalingRepositoryMySqlImpl) FindByToken(token string, sinceId int64) ([]*models.Signaling, error) {
-	var signalings []*models.Signaling
+func (r *SignalingRepositoryMySqlImpl) FindByPeer(
+	gameId int64,
+	playerId int64,
+	token string,
+	sinceId int64,
+) ([]*models.Signaling, error) {
 
 	result := []*dto.SignalingData{}
-	query := "SELECT * FROM signaling WHERE token = ? AND id > ? ORDER BY id ASC"
-	err := r.DB.Select(&result, query, token, sinceId)
+
+	query := `SELECT id, token, game_id, player_id, data
+        FROM signaling
+        WHERE game_id = ?
+          AND player_id = ?
+          AND BINARY token = BINARY ?
+          AND id > ?
+        ORDER BY id ASC`
+
+	err := r.DB.Select(
+		&result, query,
+		gameId, playerId, token, sinceId,
+	)
 	if err != nil {
 		return nil, err
 	}
 
-	mapstructure.Decode(result, &signalings)
+	signalings := make([]*models.Signaling, 0, len(result))
+
+	for _, row := range result {
+		signalings = append(signalings, &models.Signaling{
+			Id:       row.Id,
+			Token:    row.Token,
+			GameId:   row.GameId,
+			PlayerId: row.PlayerId,
+			Data:     row.Data,
+		})
+	}
 
 	return signalings, nil
 }

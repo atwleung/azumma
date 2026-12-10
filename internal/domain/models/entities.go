@@ -124,7 +124,7 @@ type GameRepository interface {
 }
 
 type SignalingRepository interface {
-	FindByToken(token string, sinceId int64) ([]*Signaling, error)
+	FindByPeer(gameId int64, playerId int64, token string, sinceId int64) ([]*Signaling, error)
 	Save(signaling *Signaling) (*Signaling, error)
 }
 

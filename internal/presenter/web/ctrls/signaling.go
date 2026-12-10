@@ -75,12 +75,25 @@ func (ctrl *SignalingController) getOrakkiIceCandidates(c *gin.Context) {
 	}
 
 	var uriParams UriParams
-	c.BindUri(&uriParams)
+	if err := c.ShouldBindUri(&uriParams); err != nil {
+		c.JSON(http.StatusOK, jsend.NewFail(map[string]interface{}{
+			"code":    400,
+			"message": "invalid game id",
+		}))
+		return
+	}
 
 	var queryParams QueryParams
-	c.BindQuery(&queryParams)
+	if err := c.ShouldBindQuery(&queryParams); err != nil {
+		c.JSON(http.StatusOK, jsend.NewFail(map[string]interface{}{
+			"code":    400,
+			"message": "invalid signaling query",
+		}))
+		return
+	}
 
 	iceCandidates, err := ctrl.SignalingUseCase.GetOrakkiIceCandidates(
+		uriParams.GameId,
 		queryParams.Token,
 		queryParams.LastSeq,
 		sessionCtx,

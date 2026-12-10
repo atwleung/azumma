@@ -59,6 +59,7 @@ func IcesToDto(src []*models.IceCandidate) []*IceCandidateDto {
 		icesDto = append(icesDto, &IceCandidateDto{
 			Token:         ice.Peer.Token,
 			Base64Encoded: ice.IceBase64Encoded,
+			Seq:           ice.Seq,
 		})
 	}
 
