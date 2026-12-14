@@ -54,6 +54,14 @@ type httpICEFixture struct {
 
 func newHTTPICEFixture(t *testing.T) *httpICEFixture {
 	t.Helper()
+	return newHTTPICEFixtureWithRPC(t, 0)
+}
+
+func newHTTPICEFixtureWithRPC(
+	t *testing.T,
+	expectedRequests int,
+) *httpICEFixture {
+	t.Helper()
 
 	f := &httpICEFixture{
 		game: &models.Game{
@@ -100,9 +108,15 @@ func newHTTPICEFixture(t *testing.T) *httpICEFixture {
 
 	// Register the actual production controller routes.
 	for _, route := range ctrl.Routes() {
-		// Only the ICE retrieval endpoint is needed.
 		if route.Spec == "GET /api/v1/games/:game_id/signaling/ice" {
 			f.router.GET(
+				"/api/v1/games/:game_id/signaling/ice",
+				route.Handler,
+			)
+		}
+
+		if route.Spec == "POST /api/v1/games/:game_id/signaling/ice" {
+			f.router.POST(
 				"/api/v1/games/:game_id/signaling/ice",
 				route.Handler,
 			)
@@ -138,7 +152,10 @@ func newHTTPICEFixture(t *testing.T) *httpICEFixture {
 		f.iceRepo.AssertExpectations(t)
 
 		f.iceRepo.AssertNumberOfCalls(t, "Save", 0)
-		f.msgSvc.AssertNumberOfCalls(t, "Request", 0)
+		f.msgSvc.AssertExpectations(t)
+		f.msgSvc.AssertNumberOfCalls(
+			t, "Request", expectedRequests,
+		)
 		f.msgSvc.AssertNumberOfCalls(t, "Send", 0)
 
 		require.Len(t, f.game.Players, 1)

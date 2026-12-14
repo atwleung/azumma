@@ -49,7 +49,7 @@ func TestSignalingICEOwnershipTwoPlayers(t *testing.T) {
 				models.MsgRemoteIceCandidate,
 				candidate,
 				5*time.Second,
-			).Return(nil, nil).Once()
+			).Return(successfulICEAck(t, peer), nil).Once()
 
 			ctx := signalingTestSession(peer.PlayerId)
 

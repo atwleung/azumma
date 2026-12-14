@@ -49,3 +49,10 @@ type TurnAuth struct {
 	Username string
 	Password string
 }
+
+// IceCandidateResult acknowledges remote ICE processing.
+type IceCandidateResult struct {
+	Peer    PeerInfo
+	Success bool
+	Error   string
+}

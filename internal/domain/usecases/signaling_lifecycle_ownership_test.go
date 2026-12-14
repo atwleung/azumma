@@ -75,7 +75,7 @@ func TestSignalingLifecycleOwnershipChange(t *testing.T) {
 			IceBase64Encoded: payload,
 		},
 		5*time.Second,
-	).Return([]byte{}, nil).Once()
+	).Return(successfulICEAck(t, peer), nil).Once()
 
 	ctx = signalingTestSession(peer.PlayerId)
 

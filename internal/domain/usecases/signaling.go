@@ -209,21 +209,65 @@ func (uc *SignalingUseCase) OnPlayerIceCandidate(
 		return err
 	}
 
-	_, err = uc.MessageService.Request(
+	peer := models.PeerInfo{
+		Token:    token,
+		GameId:   game.Id,
+		PlayerId: session.Player.Id,
+	}
+
+	resp, err := uc.MessageService.Request(
 		game.Orakki.Id,
 		models.MsgRemoteIceCandidate,
 		models.IceCandidate{
-			Peer: models.PeerInfo{
-				Token:    token,
-				GameId:   game.Id,
-				PlayerId: session.Player.Id,
-			},
+			Peer:             peer,
 			IceBase64Encoded: b64EncodedIceCandidate,
 		},
 		5*time.Second,
 	)
 
-	return err
+	if err != nil {
+		return err
+	}
+
+	return validateICEAcknowledgment(resp, peer)
+}
+
+func validateICEAcknowledgment(
+	resp interface{},
+	expectedPeer models.PeerInfo,
+) error {
+	payload, ok := resp.([]byte)
+	if !ok {
+		return errors.New("unexpected ICE acknowledgment type")
+	}
+
+	if len(payload) == 0 {
+		return errors.New("missing ICE acknowledgment")
+	}
+
+	var result *models.IceCandidateResult
+
+	if err := json.Unmarshal(payload, &result); err != nil {
+		return errors.New("invalid ICE acknowledgment JSON")
+	}
+
+	if result == nil {
+		return errors.New("null ICE acknowledgment")
+	}
+
+	if result.Peer != expectedPeer {
+		return errors.New("ICE acknowledgment peer mismatch")
+	}
+
+	if !result.Success {
+		return errors.New("ICE candidate rejected by Orakki")
+	}
+
+	if result.Error != "" {
+		return errors.New("contradictory ICE acknowledgment")
+	}
+
+	return nil
 }
 
 func (uc *SignalingUseCase) CreateUserAuth(userId string) (*models.TurnAuth, error) {
