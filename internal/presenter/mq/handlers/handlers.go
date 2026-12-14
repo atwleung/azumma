@@ -1,10 +1,7 @@
 package handlers
 
 import (
-
-	// "fmt"
-
-	"encoding/json"
+	"log"
 
 	"github.com/oraksil/azumma/internal/domain/models"
 	"github.com/oraksil/azumma/internal/domain/usecases"
@@ -16,10 +13,9 @@ type GameHandler struct {
 }
 
 func (h *GameHandler) handlePlayerJoined(ctx *mqrpc.Context) interface{} {
-	var playerPart models.PlayerParticipation
-	json.Unmarshal(ctx.GetMessage().Payload, &playerPart)
-
-	h.GameCtrlUseCase.JoinGame(playerPart.GameId, playerPart.PlayerId)
+	if err := h.processPlayerJoined(ctx.GetMessage().Payload); err != nil {
+		log.Printf("MQ message processing failed: %s", models.MsgPlayerJoined)
+	}
 
 	return nil
 }
@@ -29,10 +25,9 @@ func (h *GameHandler) handlePlayerJoinFailed(ctx *mqrpc.Context) interface{} {
 }
 
 func (h *GameHandler) handlePlayerLeft(ctx *mqrpc.Context) interface{} {
-	var playerPart models.PlayerParticipation
-	json.Unmarshal(ctx.GetMessage().Payload, &playerPart)
-
-	h.GameCtrlUseCase.LeaveGame(playerPart.GameId, playerPart.PlayerId)
+	if err := h.processPlayerLeft(ctx.GetMessage().Payload); err != nil {
+		log.Printf("MQ message processing failed: %s", models.MsgPlayerLeft)
+	}
 
 	return nil
 }
@@ -49,11 +44,9 @@ type SignalingHandler struct {
 }
 
 func (h *SignalingHandler) handleOrakkiIceCandidate(ctx *mqrpc.Context) interface{} {
-	var orakkiIce models.IceCandidate
-	json.Unmarshal(ctx.GetMessage().Payload, &orakkiIce)
-
-	h.SignalingUseCase.OnOrakkiIceCandidate(orakkiIce)
-
+	if err := h.processOrakkiIceCandidate(ctx.GetMessage().Payload); err != nil {
+		log.Printf("MQ message processing failed: %s", models.MsgRemoteIceCandidate)
+	}
 	return nil
 }
 
